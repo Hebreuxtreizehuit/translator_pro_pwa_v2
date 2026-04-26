@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Translator Pro PWA</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#111827" />
+  <style>
+    :root{
+      --bg:#f3f4f6; --card:#ffffff; --text:#111827; --muted:#6b7280;
+      --primary:#111827; --accent:#2563eb; --green:#059669; --border:#d1d5db;
+      --warn:#b45309; --soft:#eef2ff;
+    }
+    body.dark{
+      --bg:#0f172a; --card:#111827; --text:#f9fafb; --muted:#cbd5e1;
+      --primary:#020617; --accent:#60a5fa; --green:#34d399; --border:#334155;
+      --warn:#fbbf24; --soft:#1e293b;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--text)}
+    header{background:linear-gradient(135deg,var(--primary),#1d4ed8);color:white;padding:22px 16px;text-align:center}
+    header h1{margin:0;font-size:24px}
+    header p{margin:8px 0 0;opacity:.92}
+    main{max-width:920px;margin:auto;padding:16px}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px;margin:14px 0;box-shadow:0 8px 24px rgba(0,0,0,.08)}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    label{font-weight:700;display:block;margin:10px 0 6px}
+    textarea,select,input{width:100%;border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--card);color:var(--text);font-size:16px}
+    textarea{min-height:130px;resize:vertical}
+    button{border:0;border-radius:12px;padding:12px 14px;margin:8px 6px 0 0;background:var(--accent);color:white;font-weight:700;font-size:15px;cursor:pointer}
+    button.secondary{background:#64748b}
+    button.green{background:var(--green)}
+    button.warn{background:var(--warn)}
+    .chips button{font-size:13px;padding:9px 10px}
+    .result{white-space:pre-wrap;background:var(--soft);border-radius:14px;padding:14px;line-height:1.55;min-height:120px}
+    .small{font-size:13px;color:var(--muted)}
+    .history-item{border-top:1px solid var(--border);padding:10px 0}
+    .history-item:first-child{border-top:0}
+    .pill{display:inline-block;background:var(--soft);padding:5px 9px;border-radius:999px;font-size:12px;margin:3px}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap}
+    .tabs button{background:#475569}
+    .tabs button.active{background:var(--accent)}
+    footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+    @media(max-width:700px){.grid{grid-template-columns:1fr} header h1{font-size:21px}}
+  </style>
+</head>
+<body>
+<header>
+  <h1 id="appTitle">Translator Pro PWA</h1>
+  <p id="appSub">Registre • Collocations • Traduction • Reformulation</p>
+</header>
+
+<main>
+  <section class="card">
+    <div class="grid">
+      <div>
+        <label id="uiLabel">Langue de l’application</label>
+        <select id="uiLang">
+          <option value="fr">Français</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+      <div>
+        <label id="themeLabel">Mode</label>
+        <select id="theme">
+          <option value="light">Clair / Light</option>
+          <option value="dark">Sombre / Dark</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <label id="queryLabel">Box de recherche : expression, phrase ou texte court</label>
+    <textarea id="query" placeholder="Ex: veuillez agréer mes salutations distinguées"></textarea>
+    <button id="installApp" style="display:none;">Install App</button>
+
+    <div class="grid">
+      <div>
+        <label id="sourceLabel">Langue source</label>
+        <select id="sourceLang">
+          <option value="fr">Français</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+      <div>
+        <label id="targetLabel">Langue cible</label>
+        <select id="targetLang">
+          <option value="en">English</option>
+          <option value="fr">Français</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button id="taskAll" class="active" onclick="setTask('all')">Analyse complète</button>
+      <button id="taskRegister" onclick="setTask('register')">Niveau</button>
+      <button id="taskCollocation" onclick="setTask('collocation')">Collocation</button>
+      <button id="taskTranslate" onclick="setTask('translate')">Traduction</button>
+      <button id="taskRewrite" onclick="setTask('rewrite')">Reformulation</button>
+    </div>
+
+    <div class="chips">
+      <button onclick="example('formal')">Exemple soutenu</button>
+      <button onclick="example('neutral')">Exemple courant</button>
+      <button onclick="example('informal')">Exemple familier</button>
+    </div>
+
+    <button id="analyzeBtn" onclick="analyze()">Analyser</button>
+    <button class="green" id="copyBtn" onclick="copyResult()">Copier résultat</button>
+    <button class="secondary" id="voiceBtn" onclick="startVoice()">Micro</button>
+    <button class="warn" id="clearBtn" onclick="clearBox()">Effacer</button>
+
+    <p class="small" id="apiNote">Avec une clé API dans Netlify, l’application répond en temps réel. Sans clé, elle utilise une mini base hors ligne.</p>
+  </section>
+
+  <section class="card">
+    <h2 id="resultTitle">Résultat</h2>
+    <div id="result" class="result">Votre résultat apparaîtra ici.</div>
+  </section>
+
+  <section class="card">
+    <h2 id="offlineTitle">Mini base hors ligne</h2>
+    <div id="offlineDB"></div>
+  </section>
+
+  <section class="card">
+    <h2 id="historyTitle">Historique local</h2>
+    <button class="secondary" id="clearHistoryBtn" onclick="clearHistory()">Vider l’historique</button>
+    <div id="history"></div>
+  </section>
+</main>
+
+<footer>Translator Pro PWA v2 — installable on Android</footer>
+
+<script>
+let currentTask = "all";
+
+const dict = {
+  fr:{
+    appTitle:"Translator Pro PWA",
+    appSub:"Registre • Collocations • Traduction • Reformulation",
+    uiLabel:"Langue de l’application", themeLabel:"Mode",
+    queryLabel:"Box de recherche : expression, phrase ou texte court",
+    sourceLabel:"Langue source", targetLabel:"Langue cible",
+    taskAll:"Analyse complète", taskRegister:"Niveau", taskCollocation:"Collocation", taskTranslate:"Traduction", taskRewrite:"Reformulation",
+    analyzeBtn:"Analyser", copyBtn:"Copier résultat", voiceBtn:"Micro", clearBtn:"Effacer",
+    apiNote:"Avec une clé API dans Netlify, l’application répond en temps réel. Sans clé, elle utilise une mini base hors ligne.",
+    resultTitle:"Résultat", offlineTitle:"Mini base hors ligne", historyTitle:"Historique local", clearHistoryBtn:"Vider l’historique",
+    empty:"Veuillez entrer une expression ou une phrase.", analyzing:"Analyse en cours...", copied:"Résultat copié.",
+    placeholder:"Votre résultat apparaîtra ici."
+  },
+  en:{
+    appTitle:"Translator Pro PWA",
+    appSub:"Register • Collocations • Translation • Rewriting",
+    uiLabel:"App language", themeLabel:"Mode",
+    queryLabel:"Search box: expression, sentence, or short text",
+    sourceLabel:"Source language", targetLabel:"Target language",
+    taskAll:"Full analysis", taskRegister:"Level", taskCollocation:"Collocation", taskTranslate:"Translation", taskRewrite:"Rewrite",
+    analyzeBtn:"Analyze", copyBtn:"Copy result", voiceBtn:"Mic", clearBtn:"Clear",
+    apiNote:"With an API key in Netlify, the app answers in real time. Without a key, it uses a small offline database.",
+    resultTitle:"Result", offlineTitle:"Offline mini database", historyTitle:"Local history", clearHistoryBtn:"Clear history",
+    empty:"Please enter an expression or sentence.", analyzing:"Analyzing...", copied:"Result copied.",
+    placeholder:"Your result will appear here."
+  }
+};
+
+const offline = [
+  {fr:"prendre une décision", en:"make a decision", level:"courant / neutral", collocations:"prendre une décision importante; make a final decision"},
+  {fr:"formuler une demande", en:"submit / make a request", level:"soutenu-courant / formal-neutral", collocations:"formuler une demande officielle; submit a formal request"},
+  {fr:"tenir une réunion", en:"hold a meeting", level:"courant / neutral", collocations:"tenir une réunion urgente; hold a weekly meeting"},
+  {fr:"veuillez agréer", en:"please accept", level:"soutenu / formal", collocations:"veuillez agréer mes salutations; please accept my regards"},
+  {fr:"ça marche", en:"that works / okay", level:"familier-courant / informal-neutral", collocations:"ça marche pour moi; that works for me"},
+  {fr:"mettre en œuvre", en:"implement", level:"soutenu-courant / formal-neutral", collocations:"mettre en œuvre une stratégie; implement a strategy"},
+  {fr:"assurer le suivi", en:"follow up", level:"courant administratif / business neutral", collocations:"assurer le suivi du dossier; follow up on the file"},
+  {fr:"prendre en charge", en:"take care of / handle", level:"courant / neutral", collocations:"prendre en charge un dossier; handle a case"}
+];
+
+function t(key){return dict[document.getElementById("uiLang").value][key];}
+
+function applyUI(){
+  const lang=document.getElementById("uiLang").value;
+  Object.keys(dict[lang]).forEach(k=>{
+    const el=document.getElementById(k); if(el) el.textContent=dict[lang][k];
+  });
+  localStorage.setItem("uiLang",lang);
+  document.getElementById("result").textContent=t("placeholder");
+  renderOffline(); renderHistory();
+}
+
+function applyTheme(){
+  const theme=document.getElementById("theme").value;
+  document.body.classList.toggle("dark",theme==="dark");
+  localStorage.setItem("theme",theme);
+}
+
+function setTask(task){
+  currentTask=task;
+  ["taskAll","taskRegister","taskCollocation","taskTranslate","taskRewrite"].forEach(id=>document.getElementById(id).classList.remove("active"));
+  const map={all:"taskAll",register:"taskRegister",collocation:"taskCollocation",translate:"taskTranslate",rewrite:"taskRewrite"};
+  document.getElementById(map[task]).classList.add("active");
+}
+
+function example(type){
+  const lang=document.getElementById("uiLang").value;
+  const ex={
+    formal: lang==="fr" ? "Veuillez agréer, Madame, Monsieur, l’expression de mes salutations distinguées." : "Please accept my sincere regards.",
+    neutral: lang==="fr" ? "Merci de me transmettre le document dès que possible." : "Please send me the document as soon as possible.",
+    informal: lang==="fr" ? "Ça marche, on se voit demain." : "Sounds good, see you tomorrow."
+  };
+  document.getElementById("query").value=ex[type];
+}
+
+function localAnalyze(q, sourceLang, targetLang){
+  const qlow=q.toLowerCase();
+  const hit=offline.find(x=>qlow.includes(x.fr.toLowerCase()) || qlow.includes(x.en.toLowerCase()));
+  let level="Courant / Neutral";
+  if(/veuillez|agréer|distinguées|sincerely|kindly|hereby/i.test(q)) level="Soutenu / Formal";
+  if(/ça marche|salut|cool|ok|hey|sounds good/i.test(q)) level="Familier ou courant / Informal or neutral";
+  const coll = hit ? hit.collocations : "FR: formuler une demande; transmettre un document; assurer le suivi. EN: submit a request; send a document; follow up.";
+  const trans = hit ? (targetLang==="fr" ? hit.fr : hit.en) : "Translation requires API for best accuracy.";
+  return `MODE HORS LIGNE / OFFLINE MODE
+
+Expression:
+${q}
+
+Niveau de langue / Language level:
+${hit ? hit.level : level}
+
+Collocation:
+${coll}
+
+Traduction suggérée / Suggested translation:
+${trans}
+
+Reformulation professionnelle:
+${sourceLang==="fr" ? "Merci de bien vouloir traiter cette demande dès que possible." : "Could you please handle this request as soon as possible?"}
+
+Note:
+Pour des réponses en temps réel et plus précises, ajoutez OPENAI_API_KEY dans Netlify.`;
+}
+
+async function analyze(){
+  const q=document.getElementById("query").value.trim();
+  const res=document.getElementById("result");
+  const sourceLang=document.getElementById("sourceLang").value;
+  const targetLang=document.getElementById("targetLang").value;
+  const uiLang=document.getElementById("uiLang").value;
+  if(!q){res.textContent=t("empty");return;}
+  res.textContent=t("analyzing");
+  try{
+    const r=await fetch("/.netlify/functions/analyze",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({query:q,sourceLang,targetLang,uiLang,task:currentTask})
+    });
+    const d=await r.json();
+    const answer=d.answer || localAnalyze(q,sourceLang,targetLang);
+    res.textContent=answer;
+    saveHistory(q,answer);
+  }catch(e){
+    const answer=localAnalyze(q,sourceLang,targetLang);
+    res.textContent=answer;
+    saveHistory(q,answer);
+  }
+}
+
+function saveHistory(q,a){
+  let h=JSON.parse(localStorage.getItem("history")||"[]");
+  h.unshift({q,a,date:new Date().toLocaleString()});
+  h=h.slice(0,20);
+  localStorage.setItem("history",JSON.stringify(h));
+  renderHistory();
+}
+
+function renderHistory(){
+  const h=JSON.parse(localStorage.getItem("history")||"[]");
+  const box=document.getElementById("history");
+  if(!h.length){box.innerHTML='<p class="small">No history yet.</p>';return;}
+  box.innerHTML=h.map(item=>`<div class="history-item"><b>${item.q}</b><br><span class="small">${item.date}</span><br><button class="secondary" onclick='reuse(${JSON.stringify(item.q)})'>Reuse</button></div>`).join("");
+}
+
+function reuse(q){document.getElementById("query").value=q; window.scrollTo({top:0,behavior:"smooth"});}
+function clearHistory(){localStorage.removeItem("history");renderHistory();}
+function clearBox(){document.getElementById("query").value="";document.getElementById("result").textContent=t("placeholder");}
+function copyResult(){navigator.clipboard.writeText(document.getElementById("result").textContent); alert(t("copied"));}
+
+function renderOffline(){
+  document.getElementById("offlineDB").innerHTML = offline.map(x=>`
+    <div class="pill">${x.fr} → ${x.en}</div>
+  `).join("");
+}
+
+function startVoice(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){alert("Voice recognition is not supported on this browser.");return;}
+  const rec=new SR();
+  rec.lang=document.getElementById("sourceLang").value==="fr"?"fr-FR":"en-US";
+  rec.onresult=e=>{document.getElementById("query").value=e.results[0][0].transcript;}
+  rec.start();
+}
+
+document.getElementById("uiLang").addEventListener("change",applyUI);
+document.getElementById("theme").addEventListener("change",applyTheme);
+window.addEventListener("load",()=>{
+  document.getElementById("uiLang").value=localStorage.getItem("uiLang")||"fr";
+  document.getElementById("theme").value=localStorage.getItem("theme")||"light";
+  applyTheme(); applyUI();
+  if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+});
+</script>
+</body>
+</html>
